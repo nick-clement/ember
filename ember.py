@@ -2291,26 +2291,29 @@ class PopoverUI:
         c = self.c
 
         # status line
+        to = f"Heating to {temp_text(target)}"  # the big numeral is the target, so say so
         if message:
             status, colour = message, c["fg2"]
         elif boosting:
-            status, colour = "Heating · 1-hour boost", heat
+            status, colour = f"{to} · 1-hour boost", heat
         elif off:
             status, colour = "Heating off", c["fg2"]
         elif override:
             until = next_slot_start(st["schedule"])
             tail = f" until {when_text(until, clock_only=True)}" if until else ""
-            status, colour = f"{'Heating' if heating else 'Idle'} · Override{tail}", heat if heating else c["fg2"]
+            status, colour = f"{to if heating else 'Idle'} · Override{tail}", heat if heating else c["fg2"]
         elif heating and st.get("next_change") and st["mode"] == "SCHEDULE":
-            status, colour = f"Heating · {mode_name} until {when_text(st['next_change'], clock_only=True)}", heat
+            status, colour = f"{to} · {mode_name} until {when_text(st['next_change'], clock_only=True)}", heat
         elif heating:
-            status, colour = f"Heating · {mode_name}", heat
+            status, colour = f"{to} · {mode_name}", heat
         elif st.get("next_change") and st["mode"] == "SCHEDULE":
             due = st["next_change"] - time.time() < 60
             when = "now" if due else when_text(st["next_change"], clock_only=True)
             status, colour = f"Idle · {mode_name} {when}", c["fg2"]  # "Idle · Scheduled tomorrow 05:45"
         else:
             status, colour = f"Idle · {mode_name}", c["fg2"]
+        if len(status) > 38 and " · " in status:  # too long for one line: the rest goes on a second
+            status = status.replace(" · ", "\n", 1)
         if hot and status.startswith("Heating"):
             # the user's choice from Figma: "Heating" in white, the rest dark. White this small is
             # about 3.4:1 on the orange, under 4.5:1; kept on purpose.
@@ -2375,10 +2378,17 @@ class PopoverUI:
 
         With Reduce Motion on it stays still, and the whole text is in its tooltip.
         """
-        set_label(self.status_label, parts)
+        two = any("\n" in p[0] for p in parts)
+        self.status_label.cell().setWraps_(two)
+        self.status_label.cell().setUsesSingleLineMode_(not two)
+        set_label(self.status_label, parts, wrap=two)
+        set_plain(self.status_label, "".join(p[0] for p in parts).replace("\n", " · "))
+        h = 28 if two else 14
+        self.status_clip.layer().setMasksToBounds_(not two)  # the banner clips; two lines never scroll
+        self.status_clip.setFrame_(AK.NSMakeRect(16, 32 if two else 38, CONTENT_W - 32, h))
         text_w = text_width(parts) + 4
         clip_w = self.status_clip.frame().size.width
-        self.status_label.setFrame_(AK.NSMakeRect(0, 0, max(text_w, clip_w), 14))
+        self.status_label.setFrame_(AK.NSMakeRect(0, 0, max(text_w, clip_w), h))
         overflow = max(0.0, text_w - clip_w)
         changed = abs(overflow - self.marquee_overflow) > 0.5
         self.marquee_overflow = overflow

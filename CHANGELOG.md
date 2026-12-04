@@ -5,6 +5,8 @@ section into the next version and uses it as the GitHub Release notes.
 
 ## Unreleased
 
+- While heating, the status line now says what it is heating to, like "Heating to 18.5° · Scheduled until 22:30". When that is too long for one line, the rest goes on a second line.
+
 ## 0.10 · 2026-11-27
 
 - Resume schedule now clears a hand-set target and jumps back to the scheduled one.
